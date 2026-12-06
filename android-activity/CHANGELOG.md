@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- GameActivity: Java callbacks no longer block forever (or, for activity state changes, until a timeout) waiting for the `android_main` thread if it exits while they are waiting, so the `Activity` can still be finished and destroyed ([#261](https://github.com/rust-mobile/android-activity/issues/261))
+
 ## [0.6.1] - 2026-03-30
 
 ### Added

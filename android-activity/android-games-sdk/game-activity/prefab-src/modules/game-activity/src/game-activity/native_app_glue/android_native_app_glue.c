@@ -340,7 +340,7 @@ static void android_app_set_window(struct android_app* android_app, ANativeWindo
     if (window != NULL) {
         android_app_write_cmd(android_app, APP_CMD_INIT_WINDOW);
     }
-    while (android_app->window != android_app->pendingWindow) {
+    while (android_app->window != android_app->pendingWindow && !android_app->destroyed) {
         pthread_cond_wait(&android_app->cond, &android_app->mutex);
     }
     pthread_mutex_unlock(&android_app->mutex);
@@ -362,7 +362,7 @@ static void android_app_set_activity_state(struct android_app* android_app, int8
         timeout.tv_sec += NATIVE_APP_GLUE_CMD_WAIT_TIMEOUT_SECONDS;
 
         int wait_result = 0;
-        while (android_app->activityState != cmd) {
+        while (android_app->activityState != cmd && !android_app->destroyed) {
             wait_result = pthread_cond_timedwait(&android_app->cond, &android_app->mutex, &timeout);
             if (wait_result == ETIMEDOUT) {
                 LOGE("android_app_set_activity_state timed out waiting for cmd %d", cmd);
@@ -449,7 +449,7 @@ static void onSaveInstanceState(GameActivity* activity, SaveInstanceStateRecallb
 
     android_app->stateSaved = 0;
     android_app_write_cmd(android_app, APP_CMD_SAVE_STATE);
-    while (!android_app->stateSaved) {
+    while (!android_app->stateSaved && !android_app->destroyed) {
         pthread_cond_wait(&android_app->cond, &android_app->mutex);
     }
 
