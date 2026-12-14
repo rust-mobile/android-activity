@@ -1259,13 +1259,16 @@ impl AndroidApp {
     ///
     /// Also referred to as [`Build.VERSION_CODES`](https://developer.android.com/reference/android/os/Build.VERSION_CODES)
     pub fn sdk_version() -> i32 {
-        let mut prop = android_properties::getprop("ro.build.version.sdk");
-        if let Some(val) = prop.value() {
-            val.parse::<i32>()
+        // Resolve the property reader dynamically. Linking the callback
+        // variant directly prevents the library loading before API 26.
+        static LEVEL: std::sync::LazyLock<i32> = std::sync::LazyLock::new(|| {
+            android_system_properties::AndroidSystemProperties::new()
+                .get("ro.build.version.sdk")
+                .expect("Couldn't read ro.build.version.sdk system property")
+                .parse()
                 .expect("Failed to parse ro.build.version.sdk property")
-        } else {
-            panic!("Couldn't read ro.build.version.sdk system property");
-        }
+        });
+        *LEVEL
     }
 
     /// Path to this application's internal data directory

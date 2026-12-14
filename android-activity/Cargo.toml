@@ -32,7 +32,7 @@ jni = "0.22.4"
 ndk-sys = "0.6.0"
 ndk = { version = "0.9.0", default-features = false }
 ndk-context = "0.1.1"
-android-properties = "0.2"
+android_system_properties = "0.1.5"
 num_enum = "0.7"
 bitflags = "2.0"
 libc = "0.2.139"
