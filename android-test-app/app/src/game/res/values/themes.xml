@@ -1,0 +1,5 @@
+<resources>
+    <style name="GameTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

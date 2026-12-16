@@ -593,9 +593,11 @@ impl AndroidAppInner {
                                 if let Some(cmd) = cmd {
                                     match cmd {
                                         MainEvent::ConfigChanged { .. } => {
-                                            self.config.replace(Configuration::clone_from_ptr(
-                                                NonNull::new_unchecked((*(*source).app).config),
-                                            ));
+                                            crate::init::refresh_configuration(
+                                                &self.jvm,
+                                                &self.activity,
+                                                &self.config,
+                                            );
                                         }
                                         MainEvent::InitWindow { .. } => {
                                             let win_ptr = (*(*source).app).window;
@@ -663,7 +665,12 @@ impl AndroidAppInner {
             }
             unsafe {
                 let activity = (*app_ptr).activity;
-                ffi::GameActivity_setWindowFlags(activity, add_flags.bits(), remove_flags.bits())
+                // GameActivity forwards values and a mask to Window.setFlags.
+                ffi::GameActivity_setWindowFlags(
+                    activity,
+                    add_flags.bits(),
+                    (add_flags | remove_flags).bits(),
+                )
             }
         });
     }

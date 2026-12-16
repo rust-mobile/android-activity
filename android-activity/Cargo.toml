@@ -11,7 +11,7 @@ description = "Glue for building Rust applications on Android with NativeActivit
 license = "MIT OR Apache-2.0"
 include = ["/build.rs", "/android-games-sdk", "/LICENSE*", "/src"]
 
-rust-version = "1.85.0"
+rust-version = "1.90.0"
 
 [features]
 # Note: we don't enable any backend by default since features

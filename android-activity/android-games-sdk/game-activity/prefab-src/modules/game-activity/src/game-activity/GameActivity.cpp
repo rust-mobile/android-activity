@@ -68,6 +68,7 @@ struct OwnedGameTextInputState {
  */
 static struct {
     jmethodID finish;
+    jmethodID getAssets;
     jmethodID setWindowFlags;
     jmethodID getWindowInsets;
     jmethodID getWaterfallInsets;
@@ -272,6 +273,7 @@ struct NativeCode : public GameActivity {
                 env->DeleteGlobalRef(javaAssetManager);
             }
         }
+        AConfiguration_delete(configuration);
         GameTextInput_destroy(gameTextInput);
         if (looper != NULL && mainWorkRead >= 0) {
             ALooper_removeFd(looper, mainWorkRead);
@@ -314,6 +316,10 @@ struct NativeCode : public GameActivity {
     // AssetManager.
     jobject javaAssetManager;
 
+    // Protected by gConfigMutex. Keep the original assetManager valid for
+    // callers that retained it, even if the activity changes resources.
+    AConfiguration* configuration = AConfiguration_new();
+
     GameTextInput* gameTextInput;
     // Set by users in GameActivity_setTextInputState, then passed to
     // GameTextInput.
@@ -324,17 +330,18 @@ struct NativeCode : public GameActivity {
     bool softwareKeyboardVisible;
 };
 
-static void readConfigurationValues(NativeCode* code, jobject javaConfig);
+static void readConfigurationValues(NativeCode* code, jobject javaConfig, AAssetManager* assets);
 
 extern "C" void GameActivity_finish(GameActivity* activity) {
     NativeCode* code = static_cast<NativeCode*>(activity);
     write_work(code->mainWorkWrite, CMD_FINISH, 0);
 }
 
-extern "C" void GameActivity_setWindowFlags(GameActivity* activity, uint32_t values,
-                                            uint32_t mask) {
+extern "C" void GameActivity_setWindowFlags(GameActivity* activity, uint32_t addFlags,
+                                            uint32_t removeFlags) {
     NativeCode* code = static_cast<NativeCode*>(activity);
-    write_work(code->mainWorkWrite, CMD_SET_WINDOW_FLAGS, values, mask);
+    // Window.setFlags takes the desired values and a mask of all bits to change.
+    write_work(code->mainWorkWrite, CMD_SET_WINDOW_FLAGS, addFlags, addFlags | removeFlags);
 }
 
 extern "C" void GameActivity_showSoftInput(GameActivity* activity, uint32_t flags) {
@@ -528,7 +535,7 @@ static jlong initializeNativeCode_native(JNIEnv* env, jobject javaGameActivity,
     }
 
     // read configuration for the first time
-    readConfigurationValues(code, javaConfig);
+    readConfigurationValues(code, javaConfig, code->assetManager);
 
     GameActivity_onCreate(code, rawSavedState, rawSavedSize);
 
@@ -639,8 +646,12 @@ static std::string getStringField(JNIEnv* env, jobject obj, jmethodID method) {
     return res;
 }
 
-static void readConfigurationValues(NativeCode* code, jobject javaConfig) {
+static void readConfigurationValues(NativeCode* code, jobject javaConfig, AAssetManager* assets) {
     const std::lock_guard<std::mutex> lock(gConfigMutex);
+
+    if (assets != nullptr) {
+        AConfiguration_fromAssetManager(code->configuration, assets);
+    }
 
     if (gConfigurationClassInfo.colorMode != NULL) {
         gConfiguration.colorMode =
@@ -712,7 +723,13 @@ static void onConfigurationChanged_native(JNIEnv* env, jobject javaGameActivity,
     LOG_TRACE("onConfigurationChanged_native");
     if (handle != 0) {
         NativeCode* code = (NativeCode*)handle;
-        readConfigurationValues(code, javaNewConfig);
+        // Android may replace the activity's AssetManager during a configuration
+        // change. Snapshot its configuration while the local reference is valid.
+        jobject assets = env->CallObjectMethod(javaGameActivity, gGameActivityClassInfo.getAssets);
+        checkAndClearException(env, "getAssets");
+        AAssetManager* manager = assets ? AAssetManager_fromJava(env, assets) : nullptr;
+        readConfigurationValues(code, javaNewConfig, manager);
+        env->DeleteLocalRef(assets);
 
         if (code->callbacks.onConfigurationChanged != NULL) {
             code->callbacks.onConfigurationChanged(code);
@@ -827,6 +844,11 @@ extern "C" void GameActivity_setImeEditorInfo(GameActivity* activity, GameTextIn
                                               GameTextInputImeOptions imeOptions) {
     NativeCode* code = static_cast<NativeCode*>(activity);
     write_work(code->mainWorkWrite, CMD_SET_IME_EDITOR_INFO, inputType, actionId, imeOptions);
+}
+
+extern "C" void GameActivity_getConfiguration(GameActivity* activity, AConfiguration* outConfig) {
+    const std::lock_guard<std::mutex> lock(gConfigMutex);
+    AConfiguration_copy(outConfig, static_cast<NativeCode*>(activity)->configuration);
 }
 
 extern "C" int GameActivity_getColorMode(GameActivity*) {
@@ -1212,6 +1234,8 @@ extern "C" int GameActivity_register(JNIEnv* env) {
     jclass activity_class;
     FIND_CLASS(activity_class, kGameActivityPathName);
     GET_METHOD_ID(gGameActivityClassInfo.finish, activity_class, "finish", "()V");
+    GET_METHOD_ID(gGameActivityClassInfo.getAssets, activity_class, "getAssets",
+                  "()Landroid/content/res/AssetManager;");
     GET_METHOD_ID(gGameActivityClassInfo.setWindowFlags, activity_class, "setWindowFlags", "(II)V");
     GET_METHOD_ID(gGameActivityClassInfo.getWindowInsets, activity_class, "getWindowInsets",
                   "(I)Landroidx/core/graphics/Insets;");

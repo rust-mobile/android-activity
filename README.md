@@ -3,7 +3,7 @@
 [![ci](https://github.com/rust-mobile/android-activity/actions/workflows/ci.yml/badge.svg)](https://github.com/rust-mobile/android-activity/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/android-activity.svg)](https://crates.io/crates/android-activity)
 [![Docs](https://docs.rs/android-activity/badge.svg)](https://docs.rs/android-activity)
-[![MSRV](https://img.shields.io/badge/rustc-1.85.0+-ab6000.svg)](https://blog.rust-lang.org/2025/02/20/Rust-1.85.0/)
+[![MSRV](https://img.shields.io/badge/rustc-1.90.0+-ab6000.svg)](https://blog.rust-lang.org/2025/09/18/Rust-1.90.0/)
 
 ## Overview
 
@@ -319,6 +319,9 @@ technical limitations that this crate aimed to solve:
 [`AppCompatActivity`]: https://developer.android.com/reference/androidx/appcompat/app/AppCompatActivity
 
 ## MSRV
+
+The library and Android test app require Rust 1.90.0 or newer. The test
+app uses `jbindgen` to generate JNI bindings at build time.
 
 We aim to (at least) support stable releases of Rust from the last three months.
 Rust has a 6 week release cycle which means we will support the last three

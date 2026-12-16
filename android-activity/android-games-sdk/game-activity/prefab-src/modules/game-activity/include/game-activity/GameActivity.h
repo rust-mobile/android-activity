@@ -28,6 +28,7 @@
 #define ANDROID_GAME_SDK_GAME_ACTIVITY_H
 
 #include <android/asset_manager.h>
+#include <android/configuration.h>
 #include <android/input.h>
 #include <android/native_window.h>
 #include <android/rect.h>
@@ -235,8 +236,8 @@ typedef struct GameActivityCallbacks {
     void (*onNativeWindowDestroyed)(GameActivity* activity, ANativeWindow* window);
 
     /**
-     * The current device AConfiguration has changed. The new configuration can
-     * be retrieved from assetManager.
+     * The activity configuration has changed. Use GameActivity_getConfiguration
+     * to copy the latest configuration.
      */
     void (*onConfigurationChanged)(GameActivity* activity);
 
@@ -513,14 +514,13 @@ enum GameActivitySetWindowFlags : uint32_t {
 };
 
 /**
- * Change the window flags of the given activity.  Calls getWindow().setFlags()
- * of the given activity.
- * Note that some flags must be set before the window decoration is created,
- * see
+ * Set the bits in addFlags and clear those in removeFlags. All other
+ * window flags are preserved. If a flag appears in both sets, it is set.
+ *
+ * This function may be called from any thread. The change is posted to
+ * the main thread. Some flags must be set before window decoration is
+ * created. See
  * https://developer.android.com/reference/android/view/Window#setFlags(int,%20int).
- * Note also that this method can be called from
- * *any* thread; it will send a message to the main thread of the process
- * where the Java finish call will take place.
  */
 void GameActivity_setWindowFlags(GameActivity* activity, uint32_t addFlags, uint32_t removeFlags);
 
@@ -628,6 +628,12 @@ bool GameActivity_isSoftwareKeyboardVisible(GameActivity* activity);
 void GameActivity_setImeEditorInfo(GameActivity* activity, enum GameTextInputType inputType,
                                    enum GameTextInputActionType actionId,
                                    enum GameTextInputImeOptions imeOptions);
+
+/**
+ * Copy the current activity configuration into a caller-owned AConfiguration.
+ * This function may be called from any thread.
+ */
+void GameActivity_getConfiguration(GameActivity* activity, AConfiguration* outConfig);
 
 /**
  * These are getters for Configuration class members. They may be called from

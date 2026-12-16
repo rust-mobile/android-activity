@@ -6,8 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Raised the minimum supported Rust version to 1.90.0.
+
 ### Fixed
 
+- Corrected the off-by-one mapping between `KeyboardType` and Android's `KeyCharacterMap` constants. The five known variants now use values 1 through 5, so `KeyCharacterMap::get_keyboard_type()` reports the correct keyboard type.
+- Both backends now refresh existing `ConfigurationRef` values before delivering `MainEvent::ConfigChanged`, so apps see the current orientation and screen dimensions after rotation.
+- Fixed a build error in `ConfigurationRef::screen_round()` when the `api-level-30` feature is enabled.
+- GameActivity now preserves up to 16 pointers per motion event. Previously, a ninth touch could put `MotionEvent::pointer_index()` outside the reported pointer array ([#253](https://github.com/rust-mobile/android-activity/issues/253)).
+- On GameActivity, `MotionEvent::down_time()` now returns nanoseconds, matching `MotionEvent::event_time()`. It previously returned milliseconds.
+- On GameActivity, `AndroidApp::set_window_flags()` now honors both `add_flags` and `remove_flags`. Previously, adding a flag such as `KEEP_SCREEN_ON` could have no effect.
+- Fixed undefined behavior in GameActivity when freeing motion event history arrays allocated with `new[]`.
 - GameActivity: Java callbacks no longer block forever (or, for activity state changes, until a timeout) waiting for the `android_main` thread if it exits while they are waiting, so the `Activity` can still be finished and destroyed ([#261](https://github.com/rust-mobile/android-activity/issues/261))
 
 ## [0.6.1] - 2026-03-30

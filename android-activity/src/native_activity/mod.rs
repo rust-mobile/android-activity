@@ -281,6 +281,13 @@ impl AndroidAppInner {
                                 );
 
                                 if let Some(main_cmd) = main_cmd {
+                                    if matches!(main_cmd, MainEvent::ConfigChanged { .. }) {
+                                        crate::init::refresh_configuration(
+                                            &self.jvm,
+                                            &self.activity,
+                                            &self.config(),
+                                        );
+                                    }
                                     trace!("Invoking callback for ID_MAIN command = {main_cmd:?}");
                                     callback(PollEvent::Main(main_cmd));
                                 }

@@ -2,8 +2,9 @@ name: ci
 
 on:
   push:
-    branches: "*"
+    branches: "**"
   pull_request:
+  workflow_dispatch:
 
 env:
   CARGO_INCREMENTAL: 0
@@ -17,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         # See top README for MSRV policy
-        rust-version: [1.85.0, stable]
+        rust-version: [1.90.0, stable]
     steps:
       - uses: actions/checkout@v6
 
@@ -93,18 +94,97 @@ jobs:
           -o app/src/main/jniLibs/ -- build
 
       - name: Documentation
+        working-directory: android-activity
         run: >
           cargo ndk -t arm64-v8a doc --no-deps
 
       - name: Build doctests
-        # All doctests are set to no_run, because they require running in the
-        # context of an Android app.
-        # Only run on stable because cross-compiling doctests is only supported
-        # since Rust 1.89.
-        if: ${{ matrix.rust-version == 'stable' }}
+        working-directory: android-activity
         run: |
           cargo test --doc -F native-activity --target aarch64-linux-android
           cargo ndk -t arm64-v8a -- test --doc -F game-activity
+
+  emulator:
+    name: Android emulator (${{ matrix.backend }}, Rust ${{ matrix.rust-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: native-activity
+            rust-version: 1.90.0
+            features: native-activity
+          - backend: game-activity
+            rust-version: stable
+            features: game-activity,api-level-30
+    env:
+      ANDROID_TEST_AVD: ci
+      SYSTEM_IMAGE: system-images;android-36.1;google_apis_playstore;x86_64
+      NDK_VERSION: 29.0.14206865
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust-version }}
+          targets: x86_64-linux-android
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Use a command-line tools version that recognizes the 36.1 system image.
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;20.0"
+          "$ANDROID_HOME/cmdline-tools/20.0/bin/sdkmanager" \
+            platform-tools "platforms;android-36" "build-tools;35.0.0" \
+            "ndk;$NDK_VERSION" emulator "$SYSTEM_IMAGE"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          # Keep avdmanager and the emulator in sync when XDG_CONFIG_HOME is set.
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/avd" >> "$GITHUB_ENV"
+
+      - name: Create test AVD
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/20.0/bin/avdmanager" create avd \
+            --name "$ANDROID_TEST_AVD" --package "$SYSTEM_IMAGE" --force
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx "$ANDROID_TEST_AVD"
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v5
+        with:
+          path: ~/.cargo/registry
+          key: ${{ runner.os }}-android-cargo-${{ hashFiles('Cargo.toml', '*/Cargo.toml') }}
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      # The Rust runner builds the APK and boots a fresh read-only emulator for each scenario.
+      - name: Run host and emulator tests
+        timeout-minutes: 20
+        run: >
+          cargo test -p testapp --no-default-features --features ${{ matrix.features }}
+          -- --include-ignored --nocapture --test-threads=1
+
+      - name: Upload emulator logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-${{ matrix.backend }}
+          path: target/android-test-app/
+          retention-days: 14
 
   format:
     runs-on: ubuntu-latest

@@ -2,6 +2,11 @@ fn build_glue_for_game_activity() {
     let android_games_sdk =
         std::env::var("ANDROID_GAMES_SDK").unwrap_or_else(|_err| "android-games-sdk".to_string());
 
+    // The C input queue, C++ event producer and Rust bindings must agree on
+    // the size of GameActivityMotionEvent. Bindgen includes this header too.
+    let config = "src/game_activity/config.h";
+    println!("cargo:rerun-if-changed={config}");
+
     let activity_path = |src_inc, name| {
         format!("{android_games_sdk}/game-activity/prefab-src/modules/game-activity/{src_inc}/game-activity/{name}")
     };
@@ -42,6 +47,8 @@ fn build_glue_for_game_activity() {
         .include("android-games-sdk/include")
         .include("android-games-sdk/game-activity/prefab-src/modules/game-activity/include")
         .include("android-games-sdk/game-text-input/prefab-src/modules/game-text-input/include")
+        .flag("-include")
+        .flag(config)
         .file(activity_path("src", "GameActivity.cpp"))
         .file(activity_path("src", "GameActivityEvents.cpp"))
         .extra_warnings(false)
@@ -81,6 +88,8 @@ fn build_glue_for_game_activity() {
         .include("android-games-sdk/game-activity/prefab-src/modules/game-activity/include")
         .include("android-games-sdk/game-text-input/prefab-src/modules/game-text-input/include")
         .include(activity_path("include", ""))
+        .flag("-include")
+        .flag(config)
         .file(activity_path(
             "src",
             "native_app_glue/android_native_app_glue.c",

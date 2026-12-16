@@ -627,14 +627,6 @@ impl WaitableNativeActivityState {
                 };
                 self.cond.notify_one();
             }
-            AppCmd::ConfigChanged => {
-                let guard = self.mutex.lock().unwrap();
-                let config = ndk_sys::AConfiguration_new();
-                ndk_sys::AConfiguration_fromAssetManager(config, (*guard.activity).assetManager);
-                let config = Configuration::from_ptr(NonNull::new_unchecked(config));
-                guard.config.replace(config);
-                log::debug!("Config: {:#?}", guard.config);
-            }
             AppCmd::Destroy => {
                 let mut guard = self.mutex.lock().unwrap();
                 guard.destroy_requested = true;

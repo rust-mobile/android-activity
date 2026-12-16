@@ -1,5 +1,5 @@
 [workspace]
 resolver = "2"
-members = ["android-activity"]
+members = ["android-activity", "android-test-app"]
 
 exclude = ["examples"]

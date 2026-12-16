@@ -137,6 +137,7 @@ where
         }
     }
 }
+pub const GAMEACTIVITY_MAX_NUM_POINTERS_IN_MOTION_EVENT_OVERRIDE: u32 = 16;
 pub const __BIONIC__: u32 = 1;
 pub const __WORDSIZE: u32 = 32;
 pub const __bos_level: u32 = 0;
@@ -376,7 +377,7 @@ pub const SCNxFAST8: &[u8; 4] = b"hhx\0";
 pub const SCNxFAST64: &[u8; 4] = b"llx\0";
 pub const SCNxMAX: &[u8; 3] = b"jx\0";
 pub const GAME_ACTIVITY_POINTER_INFO_AXIS_COUNT: u32 = 48;
-pub const GAMEACTIVITY_MAX_NUM_POINTERS_IN_MOTION_EVENT: u32 = 8;
+pub const GAMEACTIVITY_MAX_NUM_POINTERS_IN_MOTION_EVENT: u32 = 16;
 pub const GAMETEXTINPUT_MAJOR_VERSION: u32 = 4;
 pub const GAMETEXTINPUT_MINOR_VERSION: u32 = 3;
 pub const GAMETEXTINPUT_BUGFIX_VERSION: u32 = 0;
@@ -2255,7 +2256,7 @@ pub struct GameActivityMotionEvent {
     pub classification: i32,
     pub edgeFlags: i32,
     pub pointerCount: u32,
-    pub pointers: [GameActivityPointerAxes; 8usize],
+    pub pointers: [GameActivityPointerAxes; 16usize],
     pub historySize: ::std::os::raw::c_int,
     pub historicalEventTimesMillis: *mut i64,
     pub historicalEventTimesNanos: *mut i64,
@@ -2266,7 +2267,7 @@ pub struct GameActivityMotionEvent {
 #[allow(clippy::unnecessary_operation, clippy::identity_op)]
 const _: () = {
     ["Size of GameActivityMotionEvent"]
-        [::std::mem::size_of::<GameActivityMotionEvent>() - 1752usize];
+        [::std::mem::size_of::<GameActivityMotionEvent>() - 3416usize];
     ["Alignment of GameActivityMotionEvent"]
         [::std::mem::align_of::<GameActivityMotionEvent>() - 8usize];
     ["Offset of field: GameActivityMotionEvent::deviceId"]
@@ -2296,17 +2297,17 @@ const _: () = {
     ["Offset of field: GameActivityMotionEvent::pointers"]
         [::std::mem::offset_of!(GameActivityMotionEvent, pointers) - 60usize];
     ["Offset of field: GameActivityMotionEvent::historySize"]
-        [::std::mem::offset_of!(GameActivityMotionEvent, historySize) - 1724usize];
+        [::std::mem::offset_of!(GameActivityMotionEvent, historySize) - 3388usize];
     ["Offset of field: GameActivityMotionEvent::historicalEventTimesMillis"]
-        [::std::mem::offset_of!(GameActivityMotionEvent, historicalEventTimesMillis) - 1728usize];
+        [::std::mem::offset_of!(GameActivityMotionEvent, historicalEventTimesMillis) - 3392usize];
     ["Offset of field: GameActivityMotionEvent::historicalEventTimesNanos"]
-        [::std::mem::offset_of!(GameActivityMotionEvent, historicalEventTimesNanos) - 1732usize];
+        [::std::mem::offset_of!(GameActivityMotionEvent, historicalEventTimesNanos) - 3396usize];
     ["Offset of field: GameActivityMotionEvent::historicalAxisValues"]
-        [::std::mem::offset_of!(GameActivityMotionEvent, historicalAxisValues) - 1736usize];
+        [::std::mem::offset_of!(GameActivityMotionEvent, historicalAxisValues) - 3400usize];
     ["Offset of field: GameActivityMotionEvent::precisionX"]
-        [::std::mem::offset_of!(GameActivityMotionEvent, precisionX) - 1740usize];
+        [::std::mem::offset_of!(GameActivityMotionEvent, precisionX) - 3404usize];
     ["Offset of field: GameActivityMotionEvent::precisionY"]
-        [::std::mem::offset_of!(GameActivityMotionEvent, precisionY) - 1744usize];
+        [::std::mem::offset_of!(GameActivityMotionEvent, precisionY) - 3408usize];
 };
 unsafe extern "C" {
     pub fn GameActivityMotionEvent_getHistoricalAxisValue(
