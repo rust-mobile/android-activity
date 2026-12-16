@@ -23,6 +23,18 @@
 #include "GameActivityEvents_internal.h"
 #include "system_utils.h"
 
+static int64_t millisecondsToNanoseconds(int64_t millis) {
+    return millis * 1000000;
+}
+
+int64_t GameActivityMotionEvent_getEventTimeNanos(const GameActivityMotionEvent* event) {
+    return millisecondsToNanoseconds(event->eventTime);
+}
+
+int64_t GameActivityMotionEvent_getDownTimeNanos(const GameActivityMotionEvent* event) {
+    return millisecondsToNanoseconds(event->downTime);
+}
+
 static bool enabledAxes[GAME_ACTIVITY_POINTER_INFO_AXIS_COUNT] = {
         /* AMOTION_EVENT_AXIS_X */ true,
         /* AMOTION_EVENT_AXIS_Y */ true,
@@ -119,9 +131,9 @@ static struct {
 } gMotionEventClassInfo;
 
 extern "C" void GameActivityMotionEvent_destroy(GameActivityMotionEvent* c_event) {
-    delete c_event->historicalAxisValues;
-    delete c_event->historicalEventTimesMillis;
-    delete c_event->historicalEventTimesNanos;
+    delete[] c_event->historicalAxisValues;
+    delete[] c_event->historicalEventTimesMillis;
+    delete[] c_event->historicalEventTimesNanos;
 }
 
 static void initMotionEvents(JNIEnv* env) {
@@ -212,7 +224,7 @@ extern "C" void GameActivityMotionEvent_fromJava(JNIEnv* env, jobject motionEven
                 env->CallLongMethod(motionEvent, gMotionEventClassInfo.getHistoricalEventTime,
                                     historyIndex);
         out_event->historicalEventTimesNanos[historyIndex] =
-                out_event->historicalEventTimesMillis[historyIndex] * 1000000;
+                millisecondsToNanoseconds(out_event->historicalEventTimesMillis[historyIndex]);
         for (int i = 0; i < pointerCount; ++i) {
             int pointerOffset = i * GAME_ACTIVITY_POINTER_INFO_AXIS_COUNT;
             int historyAxisOffset =
@@ -276,11 +288,12 @@ extern "C" void GameActivityKeyEvent_fromJava(JNIEnv* env, jobject keyEvent,
             /*deviceId=*/env->CallIntMethod(keyEvent, gKeyEventClassInfo.getDeviceId),
             /*source=*/env->CallIntMethod(keyEvent, gKeyEventClassInfo.getSource),
             /*action=*/env->CallIntMethod(keyEvent, gKeyEventClassInfo.getAction),
-            // TODO: introduce a millisecondsToNanoseconds helper:
             /*eventTime=*/
-            env->CallLongMethod(keyEvent, gKeyEventClassInfo.getEventTime) * 1000000,
+            millisecondsToNanoseconds(
+                    env->CallLongMethod(keyEvent, gKeyEventClassInfo.getEventTime)),
             /*downTime=*/
-            env->CallLongMethod(keyEvent, gKeyEventClassInfo.getDownTime) * 1000000,
+            millisecondsToNanoseconds(
+                    env->CallLongMethod(keyEvent, gKeyEventClassInfo.getDownTime)),
             /*flags=*/env->CallIntMethod(keyEvent, gKeyEventClassInfo.getFlags),
             /*metaState=*/
             env->CallIntMethod(keyEvent, gKeyEventClassInfo.getMetaState),

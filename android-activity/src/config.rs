@@ -120,7 +120,7 @@ impl ConfigurationRef {
     }
 
     #[cfg(feature = "api-level-30")]
-    pub fn screen_round(&self) -> ScreenRound {
+    pub fn screen_round(&self) -> ndk::configuration::ScreenRound {
         self.config.read().unwrap().screen_round()
     }
 

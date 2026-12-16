@@ -233,17 +233,42 @@ fn get_application<'local, 'any>(
 
 fn get_assets<'local, 'any>(
     env: &mut jni::Env<'local>,
-    application: &JObject<'any>,
+    context: &JObject<'any>,
 ) -> jni::errors::Result<JObject<'local>> {
     let assets_manager = env
         .call_method(
-            application,
+            context,
             jni_str!("getAssets"),
             jni_sig!(() -> android.content.res.AssetManager),
             &[],
         )?
         .l()?;
     Ok(assets_manager)
+}
+
+// Android can replace the Activity's AssetManager on a configuration change.
+// Both native glues hold the one from creation, which can still describe the
+// previous display. Query the activity again before dispatching ConfigChanged.
+pub(crate) fn refresh_configuration(
+    vm: &JavaVM,
+    activity: &JObject,
+    config: &crate::ConfigurationRef,
+) {
+    let result = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+        let assets = get_assets(env, activity)?;
+        // SAFETY: the local reference keeps the manager alive until we've
+        // copied the configuration. No borrowed pointer escapes the frame.
+        let current = unsafe {
+            let ptr = ndk_sys::AAssetManager_fromJava(env.get_raw().cast(), assets.as_raw().cast());
+            let ptr = std::ptr::NonNull::new(ptr).ok_or(jni::errors::Error::WrongObjectType)?;
+            ndk::configuration::Configuration::from_asset_manager(&AssetManager::from_ptr(ptr))
+        };
+        config.replace(current);
+        Ok(())
+    });
+    if let Err(error) = result {
+        log::error!("Failed to refresh Activity configuration: {error:?}");
+    }
 }
 
 fn try_init_current_thread(env: &mut jni::Env, activity: &JObject) -> jni::errors::Result<()> {

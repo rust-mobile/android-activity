@@ -126,8 +126,7 @@ void android_app_pre_exec_cmd(struct android_app* android_app, int8_t cmd) {
 
         case APP_CMD_CONFIG_CHANGED:
             LOGV("APP_CMD_CONFIG_CHANGED");
-            AConfiguration_fromAssetManager(android_app->config,
-                                            android_app->activity->assetManager);
+            GameActivity_getConfiguration(android_app->activity, android_app->config);
             print_cur_config(android_app);
             break;
 
@@ -194,7 +193,7 @@ static void* android_app_entry(void* param) {
     LOGV("config = %p", android_app->config);
     LOGV("activity = %p", android_app->activity);
     LOGV("assetmanager = %p", android_app->activity->assetManager);
-    AConfiguration_fromAssetManager(android_app->config, android_app->activity->assetManager);
+    GameActivity_getConfiguration(android_app->activity, android_app->config);
 
     print_cur_config(android_app);
 

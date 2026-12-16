@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+def game = project.hasProperty("gameActivity")
+
+android {
+    sourceSets.main.java.srcDir(game ? "src/game/java" : "src/native/java")
+    if (game) {
+        sourceSets.main.res.srcDir "src/game/res"
+    }
+    compileSdk 36
+    // Android 6 NativeActivity loads libmain.so from the extracted library directory.
+    packaging.jniLibs.useLegacyPackaging = true
+
+    defaultConfig {
+        applicationId "io.github.rust_mobile.android_activity.testapp"
+        manifestPlaceholders = [
+            activityTheme: game ? "@style/GameTheme" : "@android:style/Theme.NoTitleBar.Fullscreen"
+        ]
+        minSdk = project.hasProperty("apiLevel30") ? 30 : 23
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            minifyEnabled false
+            //packagingOptions {
+            //    doNotStrip '**/*.so'
+            //}
+            //debuggable true
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    namespace 'io.github.rust_mobile.android_activity.testapp'
+}
+
+dependencies {
+    if (game) {
+        // Keep the JDK 7/8 extensions aligned with the merged Kotlin stdlib.
+        implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.20"
+        implementation "androidx.appcompat:appcompat:1.7.0"
+        implementation "androidx.games:games-activity:4.4.0"
+    }
+}
+
+// Export just the class consumed by jbindgen. Gradle supplies the AndroidX
+// classpath, and compiling Java does not require the Rust library.
+tasks.register("exportTestActivity", Copy) {
+    def javac = tasks.named("compileDebugJavaWithJavac", JavaCompile)
+    from(javac.flatMap { it.destinationDirectory })
+    include "io/github/rust_mobile/android_activity/testapp/TestActivity.class"
+    into layout.buildDirectory.dir("bindings/" + (game ? "game" : "native"))
+}

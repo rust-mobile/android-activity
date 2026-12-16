@@ -168,7 +168,7 @@ impl<'a> MotionEvent<'a> {
     /// docs](https://developer.android.com/ndk/reference/group/input#amotionevent_getdowntime)
     #[inline]
     pub fn down_time(&self) -> i64 {
-        self.ga_event.downTime
+        self.ga_event.downTime * 1_000_000 // MotionEvent supplies milliseconds, as for eventTime
     }
 
     /// Returns a bitfield indicating which edges were touched by this event.
