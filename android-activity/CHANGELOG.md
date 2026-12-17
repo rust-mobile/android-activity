@@ -6,25 +6,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-18
+
 ### Added
 
 - `AndroidApp::window_insets(InsetType)` queries the window's current insets of one kind (the soft keyboard with `InsetType::Ime`, system bars, display cutout...), so applications can follow `MainEvent::InsetsChanged`, also when their event loop consumes that event before them (winit). GameActivity only; `None` with NativeActivity. ([#257](https://github.com/rust-mobile/android-activity/pull/257))
 
 ### Changed
 
-- Raised the minimum supported Rust version to 1.90.0.
+- Raised the minimum supported Rust version to 1.90.0. ([#266](https://github.com/rust-mobile/android-activity/pull/266))
 
 ### Fixed
 
 - Fixed a deadlock when calling `AndroidApp::set_window_flags()` from a `poll_events()` callback on either backend ([#260](https://github.com/rust-mobile/android-activity/issues/260)).
-- Corrected the off-by-one mapping between `KeyboardType` and Android's `KeyCharacterMap` constants. The five known variants now use values 1 through 5, so `KeyCharacterMap::get_keyboard_type()` reports the correct keyboard type.
-- Both backends now refresh existing `ConfigurationRef` values before delivering `MainEvent::ConfigChanged`, so apps see the current orientation and screen dimensions after rotation.
-- Fixed a build error in `ConfigurationRef::screen_round()` when the `api-level-30` feature is enabled.
+- Corrected the off-by-one mapping between `KeyboardType` and Android's `KeyCharacterMap` constants. The five known variants now use values 1 through 5, so `KeyCharacterMap::get_keyboard_type()` reports the correct keyboard type. ([#266](https://github.com/rust-mobile/android-activity/pull/266))
+- Both backends now refresh existing `ConfigurationRef` values before delivering `MainEvent::ConfigChanged`, so apps see the current orientation and screen dimensions after rotation. ([#266](https://github.com/rust-mobile/android-activity/pull/266))
+- Fixed a build error in `ConfigurationRef::screen_round()` when the `api-level-30` feature is enabled. ([#266](https://github.com/rust-mobile/android-activity/pull/266))
 - GameActivity now preserves up to 16 pointers per motion event. Previously, a ninth touch could put `MotionEvent::pointer_index()` outside the reported pointer array ([#253](https://github.com/rust-mobile/android-activity/issues/253)).
-- On GameActivity, `MotionEvent::down_time()` now returns nanoseconds, matching `MotionEvent::event_time()`. It previously returned milliseconds.
-- On GameActivity, `AndroidApp::set_window_flags()` now honors both `add_flags` and `remove_flags`. Previously, adding a flag such as `KEEP_SCREEN_ON` could have no effect.
-- Fixed undefined behavior in GameActivity when freeing motion event history arrays allocated with `new[]`.
-- GameActivity: Java callbacks no longer block forever (or, for activity state changes, until a timeout) waiting for the `android_main` thread if it exits while they are waiting, so the `Activity` can still be finished and destroyed ([#261](https://github.com/rust-mobile/android-activity/issues/261))
+- On GameActivity, `MotionEvent::down_time()` now returns nanoseconds, matching `MotionEvent::event_time()`. It previously returned milliseconds. ([#266](https://github.com/rust-mobile/android-activity/pull/266))
+- On GameActivity, `AndroidApp::set_window_flags()` now honors both `add_flags` and `remove_flags`. Previously, adding a flag such as `KEEP_SCREEN_ON` could have no effect. ([#266](https://github.com/rust-mobile/android-activity/pull/266))
+- Fixed undefined behavior in GameActivity when freeing motion event history arrays allocated with `new[]`. ([#266](https://github.com/rust-mobile/android-activity/pull/266))
+- GameActivity: Java callbacks no longer block forever (or, for activity state changes, until a timeout) waiting for the `android_main` thread if it exits while they are waiting, so the `Activity` can still be finished and destroyed ([#262](https://github.com/rust-mobile/android-activity/pull/262))
+- Don't try and use `__system_property_read_callback` on older Android versions (use `android_system_properties` crate instead) ([#265](https://github.com/rust-mobile/android-activity/pull/265))
+- Handle `ALOOPER_POLL_CALLBACK` as `PollEvent::Wake`, without logging an error ([#250](https://github.com/rust-mobile/android-activity/pull/250))
+- Don't panic on window resize/redraw outside documented lifecycle (E.g. observed on Meta Quest 3) ([#248](https://github.com/rust-mobile/android-activity/pull/248))
+- GameActivity: Tolerate the NULL pre-IME GameTextInput buffer ([#252](https://github.com/rust-mobile/android-activity/pull/252))
 
 ## [0.6.1] - 2026-03-30
 
@@ -355,7 +361,8 @@ Overall, some effort was made to ensure that `android-activity` can gracefully a
 ### Added
 - Initial release
 
-[unreleased]: https://github.com/rust-mobile/android-activity/compare/v0.6.1...HEAD
+[unreleased]: https://github.com/rust-mobile/android-activity/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/rust-mobile/android-activity/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/rust-mobile/android-activity/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/rust-mobile/android-activity/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/rust-mobile/android-activity/compare/v0.5.1...v0.5.2
