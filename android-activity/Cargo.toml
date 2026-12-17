@@ -1,10 +1,9 @@
 [package]
 name = "android-activity"
-version = "0.6.1"
+version = "0.6.2"
 edition = "2021"
 keywords = ["android", "ndk"]
 readme = "../README.md"
-homepage = "https://github.com/rust-mobile/android-activity"
 repository = "https://github.com/rust-mobile/android-activity"
 documentation = "https://docs.rs/android-activity"
 description = "Glue for building Rust applications on Android with NativeActivity or GameActivity"
