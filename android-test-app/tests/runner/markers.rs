@@ -135,20 +135,22 @@ fn uses_latest_posted_layout() {
     assert!(targets("READY 1 2 3").is_err());
 }
 
-// On a cold boot Android can recreate the activity several seconds after
-// the first frame, even after a command has been acknowledged. Allow time
-// for this before sending input. Never replay a gesture on a new instance.
+// Android can recreate the activity during a cold launch or briefly take
+// focus back after rotation. Wait for a stable frame before sending input.
+// Never replay a gesture that may already have reached the app.
 const SETTLE_TIME: Duration = Duration::from_secs(5);
 
-pub(super) fn stable_launch(
+pub(crate) fn stable_layout(
     logs: &str,
+    restored: bool,
     focused: &mut Option<(usize, Instant)>,
     now: Instant,
-) -> Result<Option<()>> {
-    if ready(logs, false)?.is_none() {
+) -> Result<Option<[i32; 4]>> {
+    let Some(layout) = ready(logs, restored)? else {
         *focused = None;
         return Ok(None);
-    }
+    };
+    // A blur and refocus can happen between polls with identical coordinates.
     let frames = logs
         .lines()
         .filter(|line| line.starts_with("READY "))
@@ -156,7 +158,7 @@ pub(super) fn stable_launch(
     if let Some((previous, since)) = *focused
         && frames == previous
     {
-        return Ok((now.duration_since(since) >= SETTLE_TIME).then_some(()));
+        return Ok((now.duration_since(since) >= SETTLE_TIME).then_some(layout));
     }
     *focused = Some((frames, now));
     Ok(None)
@@ -165,10 +167,8 @@ pub(super) fn stable_launch(
 pub(crate) fn ready(logs: &str, restored: bool) -> Result<Option<[i32; 4]>> {
     // Android can recreate the activity during a cold launch. Require the
     // expected creation and take all readiness markers from the latest one.
-    if !logs
-        .lines()
-        .any(|line| line == format!("CREATE restored={restored}"))
-    {
+    let creation = format!("CREATE restored={restored} pid=");
+    if !logs.lines().any(|line| line.starts_with(&creation)) {
         return Ok(None);
     }
     let Some((_, instance)) = logs.rsplit_once("CREATE restored=") else {
@@ -226,17 +226,20 @@ fn recreation_requires_fresh_checks_frame_and_wakeup() {
         "API startup\n{sdk}{checks}LIFE start\nLIFE resume\n{JAVA_RESUME}\nLIFE init\nLIFE focus\nREADY 3 4 5 4\n"
     );
     let callback = "API timeout\nWAKE\nAPI callback\n";
-    let first = format!("CREATE restored=false\n{started}{callback}");
+    let first = format!("CREATE restored=false pid=42\n{started}{callback}");
     let mut focused = None;
     let now = Instant::now();
-    assert_eq!(stable_launch(&first, &mut focused, now).unwrap(), None);
     assert_eq!(
-        stable_launch(&first, &mut focused, now + Duration::from_secs(2)).unwrap(),
+        stable_layout(&first, false, &mut focused, now).unwrap(),
+        None
+    );
+    assert_eq!(
+        stable_layout(&first, false, &mut focused, now + Duration::from_secs(2)).unwrap(),
         None
     );
     let first = format!("{first}LIFE pause\nLIFE destroy\n");
     assert_eq!(ready(&first, false).unwrap(), None);
-    let second = format!("{first}CREATE restored=true\n");
+    let second = format!("{first}CREATE restored=true pid=42\n");
     assert!(!complete(&second).unwrap());
     assert_eq!(ready(&second, false).unwrap(), None);
     let waiting = format!("{second}{started}WAKE\nAPI timeout\nAPI callback\n");
@@ -246,22 +249,53 @@ fn recreation_requires_fresh_checks_frame_and_wakeup() {
     assert_eq!(ready(&both, true).unwrap(), Some([3, 4, 5, 4]));
     // The replacement reports identical coordinates but starts a new interval.
     let later = now + SETTLE_TIME;
-    assert_eq!(stable_launch(&both, &mut focused, later).unwrap(), None);
     assert_eq!(
-        stable_launch(&both, &mut focused, later + SETTLE_TIME).unwrap(),
-        Some(())
+        stable_layout(&both, false, &mut focused, later).unwrap(),
+        None
+    );
+    assert_eq!(
+        stable_layout(&both, false, &mut focused, later + SETTLE_TIME).unwrap(),
+        Some([3, 4, 5, 4])
     );
     let missing = format!(
-        "{first}CREATE restored=true\n{}{callback}",
+        "{first}CREATE restored=true pid=42\n{}{callback}",
         started.replace(JAVA_RESUME, "")
     );
     assert_eq!(ready(&missing, true).unwrap(), None);
     for name in startup::names() {
         let missing_check = format!(
-            "{first}CREATE restored=true\n{}{callback}",
+            "{first}CREATE restored=true pid=42\n{}{callback}",
             started.replace(&format!("API {name}\n"), "")
         );
         assert_eq!(ready(&missing_check, true).unwrap(), None);
     }
     assert!(complete(&format!("FAIL first launch\n{both}")).is_err());
+}
+
+#[test]
+fn rotation_waits_for_focus_to_settle_even_when_the_layout_is_unchanged() {
+    let checks = startup::names()
+        .map(|name| format!("API {name}\n"))
+        .collect::<String>();
+    let restored = format!(
+        "CREATE restored=true pid=42\nAPI startup\n{checks}LIFE start\nLIFE resume\n{JAVA_RESUME}\n\
+         LIFE init\nLIFE focus\nREADY 88 311 230 311\nAPI timeout\nWAKE\nAPI callback\n"
+    );
+    let mut focused = None;
+    let now = Instant::now();
+    assert_eq!(
+        stable_layout(&restored, true, &mut focused, now).unwrap(),
+        None
+    );
+    // The CI trace showed a second READY after the callback, before any tap arrived.
+    let refocused = format!("{restored}LIFE blur\nLIFE focus\nREADY 88 311 230 311\n");
+    let later = now + SETTLE_TIME;
+    assert_eq!(
+        stable_layout(&refocused, true, &mut focused, later).unwrap(),
+        None
+    );
+    assert_eq!(
+        stable_layout(&refocused, true, &mut focused, later + SETTLE_TIME).unwrap(),
+        Some([88, 311, 230, 311])
+    );
 }

@@ -123,7 +123,7 @@ impl Suite {
     pub fn start(app: &AndroidApp, id: &str) -> Result<(Self, usize)> {
         let created = creation(app)?;
         let restored = !created.saved.is_empty();
-        println!("{id} CREATE restored={restored}");
+        println!("{id} CREATE restored={restored} pid={}", std::process::id());
         for &(name, check) in STARTUP {
             check(app).context(name)?;
             println!("{id} API {name}");

@@ -22,8 +22,8 @@ pub(crate) const JAVA_RESUME: &str = if cfg!(feature = "game-activity") {
 mod android;
 mod markers;
 use android::{Logcat, adb, build};
-use markers::{complete, match_events, stable_launch};
-pub(crate) use markers::{ready, targets};
+use markers::{complete, match_events};
+pub(crate) use markers::{ready, stable_layout, targets};
 
 pub(crate) struct Device<'a> {
     serial: &'a str,
@@ -38,7 +38,11 @@ impl<'a> Device<'a> {
     }
 
     pub(crate) async fn launch(&self) -> Result<Run<'a>> {
-        launch(self.serial, self.apk, self.scenario, output(self.scenario)).await
+        self.launch_activity("TestActivity").await
+    }
+
+    pub(crate) async fn launch_activity(&self, class: &str) -> Result<Run<'a>> {
+        launch(self.serial, self.apk, self.scenario, class).await
     }
 }
 
@@ -128,13 +132,13 @@ impl Run<'_> {
     }
 }
 
-async fn launch<'a>(serial: &'a str, apk: &Path, scenario: &str, out: PathBuf) -> Result<Run<'a>> {
+async fn launch<'a>(serial: &'a str, apk: &Path, scenario: &str, class: &str) -> Result<Run<'a>> {
     adb(
         serial,
         &["install", "-r", apk.to_str().context("invalid APK path")?],
     )
     .await?;
-    let activity = format!("{PACKAGE}/.TestActivity");
+    let activity = format!("{PACKAGE}/.{class}");
     // A per-launch token works on Android 6, where logcat lacks --pid.
     let id = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
@@ -154,7 +158,7 @@ async fn launch<'a>(serial: &'a str, apk: &Path, scenario: &str, out: PathBuf) -
         "Activity launch failed: {launch}"
     );
     let run = Run {
-        out,
+        out: output(scenario),
         consumed: 0,
         commands: 0,
         serial,
@@ -162,7 +166,7 @@ async fn launch<'a>(serial: &'a str, apk: &Path, scenario: &str, out: PathBuf) -
     };
     let mut focused = None;
     run.wait_for("stable focused activity", |logs| {
-        stable_launch(logs, &mut focused, Instant::now())
+        stable_layout(logs, false, &mut focused, Instant::now())
     })
     .await?;
     Ok(run)

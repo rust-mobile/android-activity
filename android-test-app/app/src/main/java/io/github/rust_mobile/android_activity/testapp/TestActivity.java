@@ -2,14 +2,14 @@ package io.github.rust_mobile.android_activity.testapp;
 
 import android.content.Intent;
 
-public final class TestActivity extends BaseActivity {
+public class TestActivity extends BaseActivity {
     static {
         System.loadLibrary("main");
     }
 
     private native String nativeRunTest(int index);
     private native void nativeOnNewIntent(Intent intent);
-    private native void nativeLifecycle(String event);
+    final native void nativeLifecycle(String event);
 
     public String runId() {
         String id = getIntent().getStringExtra("run");

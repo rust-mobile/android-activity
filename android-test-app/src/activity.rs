@@ -149,4 +149,5 @@ fn android_main(app: AndroidApp) {
             println!("{} FAIL {error:#}", activity.id);
         }
     }
+    println!("{} LIFE android_main exit", activity.id);
 }
