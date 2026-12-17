@@ -1,13 +1,112 @@
 //! Background the activity, verify that new intents reach the same instance,
 //! and exercise the replacement surface and input queue. Only change
 //! display settings on a disposable emulator.
-use crate::runner::{self, Device, JAVA_RESUME, PACKAGE, Run, ready, targets};
-use anyhow::{Result, ensure};
+use crate::runner::{self, Device, JAVA_RESUME, PACKAGE, Run, ready, stable_layout, targets};
+use anyhow::{Context, Result, ensure};
+use std::time::Instant;
 
 #[tokio::test]
 #[ignore = "Android resume and new intents, plus density, rotation and recreation on the emulator"]
 async fn lifecycle_and_configuration() -> Result<()> {
     runner::run("lifecycle", exercise).await
+}
+
+/// Regression for https://github.com/rust-mobile/android-activity/issues/196.
+/// RotationActivity leaves orientation changes to Android. The Java UI
+/// thread waits in onDestroy until android_main returns on Destroy. Only
+/// then can Android create the replacement and deliver input to it.
+#[tokio::test]
+#[ignore = "Emulator rotation destroys the activity and restarts android_main"]
+async fn rotation_recreates_activity() -> Result<()> {
+    runner::run("rotation", async |device| {
+        if device.emulator.is_none() {
+            println!("Skipping rotation on a connected device");
+            return Ok(());
+        }
+        device
+            .adb(&["shell", "wm", "user-rotation", "lock", "0"])
+            .await?;
+        let mut run = device.launch_activity("RotationActivity").await?;
+        for rotation in ["1", "0"] {
+            // Cold boot can also recreate the activity. Only accept a full
+            // teardown and restart after this particular rotation request.
+            let (before, offset) = run
+                .wait_for("layout before rotation", |log| {
+                    Ok(targets(log)?.map(|layout| (layout, log.len())))
+                })
+                .await?;
+            run.adb(&["shell", "wm", "user-rotation", "lock", rotation])
+                .await?;
+            let mut focused = None;
+            let [x, y, ..] = run
+                .wait_for("stable focused activity after rotation", |log| {
+                    check_rotation_process(log)?;
+                    let Some(after) = after_rotation_teardown(&log[offset..]) else {
+                        return Ok(None);
+                    };
+                    Ok(stable_layout(after, true, &mut focused, Instant::now())?
+                        .filter(|new| *new != before))
+                })
+                .await?;
+            run.tap(x, y).await?;
+            run.expect(&["MOTION Down A 1", "MOTION Up A 1"]).await?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+// The launch intent and saved state can survive process death. Compare
+// every activity in this launch with the original process, across both turns.
+fn check_rotation_process(log: &str) -> Result<()> {
+    let mut original = None;
+    for line in log.lines().filter(|line| line.starts_with("CREATE ")) {
+        let (_, pid) = line.rsplit_once(" pid=").context("missing activity PID")?;
+        let pid = pid.parse::<u32>()?;
+        let expected = *original.get_or_insert(pid);
+        ensure!(
+            pid == expected,
+            "rotation restarted the process (PID {expected} -> {pid})"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn rotation_rejects_process_restart_even_with_saved_state() {
+    let first = "CREATE restored=false pid=42\nCREATE restored=true pid=42\n";
+    assert!(check_rotation_process(first).is_ok());
+    assert!(check_rotation_process(&format!("{first}CREATE restored=true pid=43\n")).is_err());
+    assert!(check_rotation_process(&format!("{first}CREATE restored=true\n")).is_err());
+}
+
+fn after_rotation_teardown(log: &str) -> Option<&str> {
+    let (_, destroyed) = log.split_once("LIFE destroy\n")?;
+    let (_, exited) = destroyed.split_once("LIFE android_main exit\n")?;
+    let (_, restarted) = exited.split_once("JAVA destroyed changingConfig=true\n")?;
+    Some(restarted)
+}
+
+#[test]
+fn rotation_requires_the_native_loop_and_java_teardown_to_finish() {
+    let destroy = "LIFE destroy\n";
+    let exit = "LIFE android_main exit\n";
+    let java = "JAVA destroyed changingConfig=true\n";
+    let next = "CREATE restored=true pid=42\n";
+    for incomplete in [
+        destroy.to_owned(),
+        format!("{destroy}{exit}"),
+        format!("{destroy}{java}"),
+    ] {
+        assert_eq!(
+            after_rotation_teardown(&format!("{incomplete}{next}")),
+            None
+        );
+    }
+    assert_eq!(
+        after_rotation_teardown(&format!("{destroy}{exit}{java}{next}")),
+        Some(next)
+    );
 }
 
 fn stopped(logs: &str) -> bool {

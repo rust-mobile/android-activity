@@ -140,10 +140,10 @@ async fn collect(reader: impl AsyncBufRead + Unpin, prefix: String, tx: watch::S
 #[tokio::test]
 async fn keeps_repeated_events_and_recreation_for_one_launch() {
     let (tx, logs) = watch::channel(String::new());
-    let stream = b"123 FAIL unrelated\n12 CREATE restored=false\n12 WAKE\n12 WAKE\n12 CREATE restored=true\n";
+    let stream = b"123 FAIL unrelated\n12 CREATE restored=false pid=42\n12 WAKE\n12 WAKE\n12 CREATE restored=true pid=42\n";
     collect(&stream[..], "12 ".into(), tx).await;
     assert_eq!(
         *logs.borrow(),
-        "CREATE restored=false\nWAKE\nWAKE\nCREATE restored=true\n"
+        "CREATE restored=false pid=42\nWAKE\nWAKE\nCREATE restored=true pid=42\n"
     );
 }

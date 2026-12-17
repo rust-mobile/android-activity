@@ -1,7 +1,7 @@
 # android-activity API tests
 
 This app runs the same Rust event loop with NativeActivity (default) or
-GameActivity 4.4.0. Both builds launch the same TestActivity. Rust draws
+GameActivity 4.4.0. Both builds share the same test activities. Rust draws
 the input monitor with embedded-graphics into a locked RGBA native window,
 using its actual dimensions and row stride. Dropping the lock posts the frame.
 The app has no Java UI code, egui dependency or GPU renderer.
@@ -77,8 +77,10 @@ available diagnostics even when a test fails and retains them for 14 days.
 
 ## Custom activity callbacks
 
-The manifest always launches
+The default activity is
 [TestActivity](app/src/main/java/io/github/rust_mobile/android_activity/testapp/TestActivity.java).
+Use `device.launch_activity("RotationActivity")` to run its subclass that
+lets Android recreate the activity on rotation.
 Gradle selects one `BaseActivity` source directory at build time.
 
 | Cargo backend | Gradle option | Base class |

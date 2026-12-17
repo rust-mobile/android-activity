@@ -16,5 +16,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Leave orientation changes to Android so rotation relaunches this activity. -->
+        <activity
+            android:name=".RotationActivity"
+            android:exported="true">
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+        </activity>
     </application>
 </manifest>
