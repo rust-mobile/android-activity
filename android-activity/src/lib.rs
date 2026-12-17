@@ -404,22 +404,41 @@ mod main_callbacks;
 
 pub(crate) const ANDROID_ACTIVITY_TAG: &CStr = c"android-activity";
 
-/// A kind of window inset, as Android's `WindowInsetsCompat.Type` names them.
+/// The source of the edge insets queried by [`AndroidApp::window_insets`].
 ///
-/// See [`AndroidApp::window_insets`].
+/// These correspond to AndroidX's [`WindowInsetsCompat.Type`] categories
+/// and the [waterfall insets] of a curved display.
+///
+/// [`WindowInsetsCompat.Type`]: https://developer.android.com/reference/androidx/core/view/WindowInsetsCompat.Type
+/// [waterfall insets]: https://developer.android.com/reference/androidx/core/view/DisplayCutoutCompat#getWaterfallInsets()
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 #[non_exhaustive]
 pub enum InsetType {
+    /// The system-drawn title bar of a freeform window, including its window controls.
     CaptionBar,
+    /// Safe distances from the edges to avoid display cutouts such as camera notches.
     DisplayCutout,
-    /// The soft keyboard (input method).
+    /// The input method window. For a docked soft keyboard, `bottom` gives
+    /// the space to leave below a focused text field.
     Ime,
+    /// The subset of [`Self::SystemGestures`] where the app cannot request
+    /// exclusion from system gesture handling.
     MandatorySystemGestures,
+    /// System navigation controls, such as the button bar or gesture navigation handle.
     NavigationBars,
+    /// System status bars that display information such as the time and battery level.
     StatusBars,
+    /// Combined insets for status, navigation and caption bars, including
+    /// system overlays where supported. Excludes [`Self::Ime`].
     SystemBars,
+    /// Areas where system gestures, such as swiping from an edge to go
+    /// back, take priority over the app's gestures.
     SystemGestures,
+    /// Space to leave around tappable controls so the system does not
+    /// intercept taps. This can be smaller than [`Self::NavigationBars`].
     TappableElement,
+    /// Curved edges of a waterfall display where content may be hard to
+    /// read and touches may be accidental.
     Waterfall,
 }
 
@@ -1024,14 +1043,15 @@ impl AndroidApp {
         self.inner.read().unwrap().content_rect()
     }
 
-    /// Queries the window's current insets of one kind, in pixels: how far each edge of the
-    /// window is covered (e.g. the soft keyboard's height in `bottom` for [`InsetType::Ime`]).
+    /// Returns the latest window insets for `kind`. Each [`Rect`] field is
+    /// a distance in pixels inward from the corresponding window edge.
     ///
-    /// The values change when the application receives [`MainEvent::InsetsChanged`]; read them
-    /// again there (or, when an event loop such as winit consumes that event, whenever it wakes).
+    /// Read the insets again on [`MainEvent::InsetsChanged`]. If an event loop
+    /// such as winit consumes that event, query them whenever the loop wakes.
     ///
-    /// Returns `None` where insets are not available (NativeActivity, or before the activity
-    /// has a window).
+    /// NativeActivity returns `None`. GameActivity returns `None` when its
+    /// native activity state is unavailable. Its cached insets start at
+    /// zero and may update before [`MainEvent::InitWindow`].
     pub fn window_insets(&self, kind: InsetType) -> Option<Rect> {
         self.inner.read().unwrap().window_insets(kind)
     }
