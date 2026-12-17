@@ -20,7 +20,7 @@ For the Android tests, install JDK 17 or newer, Android SDK Platform 36,
 Platform Tools, an NDK, the emulator and an x86_64 AVD. Set `ANDROID_HOME`
 and optionally `ANDROID_NDK_HOME`. The default AVD touch settings work.
 Use an AVD without a PIN, pattern or password. The full suite needs a
-non-square screen, a soft keyboard and support for `wm density`,
+non-square screen, a docked soft keyboard and support for `wm density`,
 `wm user-rotation` and `cmd uimode night`.
 The reference image is Android 16 (API 36.1) with Gboard. Close any writable
 instance of that AVD before starting a read-only instance.

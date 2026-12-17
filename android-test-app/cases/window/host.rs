@@ -6,7 +6,7 @@ use anyhow::{Result, ensure};
 use tokio::time::{Duration, sleep, timeout};
 
 #[tokio::test]
-#[ignore = "Android window flags, pressure, text state and soft keyboard"]
+#[ignore = "Android window flags, pressure, text state and soft keyboard insets"]
 async fn window_and_ime() -> Result<()> {
     runner::run(ID, exercise).await
 }
@@ -67,7 +67,34 @@ async fn wait_for_system(
     .map_err(|_| anyhow::anyhow!("Timed out waiting for {what} in dumpsys {service}"))?
 }
 
+// Only consider notifications following this command. In particular, the
+// zero inset reported at startup cannot satisfy the hide check.
+fn ime_bottom_after(log: &str, command: crate::cases::Command) -> Result<Option<i32>> {
+    let Some((_, after)) = log.rsplit_once(&format!("COMMAND {}\n", command.name)) else {
+        return Ok(None);
+    };
+    after
+        .lines()
+        .rev()
+        .find_map(|line| line.strip_prefix("IME_BOTTOM "))
+        .map(|value| Ok(value.parse()?))
+        .transpose()
+}
+
+#[test]
+fn ime_insets_require_a_fresh_notification() {
+    let shown = "IME_BOTTOM 0\nCOMMAND SHOW_IME\nIME_BOTTOM 235\n";
+    assert_eq!(ime_bottom_after(shown, SHOW_IME).unwrap(), Some(235));
+    let hiding = format!("{shown}COMMAND HIDE_IME\n");
+    assert_eq!(ime_bottom_after(&hiding, HIDE_IME).unwrap(), None);
+    let hidden = format!("{hiding}IME_BOTTOM 100\nIME_BOTTOM 0\n");
+    assert_eq!(ime_bottom_after(&hidden, HIDE_IME).unwrap(), Some(0));
+}
+
 async fn exercise(device: Device<'_>) -> Result<()> {
+    // The emulator uses a docked keyboard. A floating keyboard on a
+    // connected device can be visible without affecting the bottom inset.
+    let docked_ime = device.emulator.is_some();
     let mut run = device.launch().await?;
     for (command, enabled) in [(KEEP_SCREEN_ON, true), (CLEAR_KEEP_SCREEN_ON, false)] {
         run.command(command).await?;
@@ -107,6 +134,9 @@ async fn exercise(device: Device<'_>) -> Result<()> {
         .await?;
     }
 
+    if docked_ime {
+        run.command(CHECK_INSETS_IME_HIDDEN).await?;
+    }
     run.command(SET_TEXT).await?;
     if cfg!(feature = "game-activity") {
         run.marker("TEXT abcé🦀").await?;
@@ -119,6 +149,15 @@ async fn exercise(device: Device<'_>) -> Result<()> {
                 || dump.contains("inputType=0x80001 imeOptions=0x2000000"))
     })
     .await?;
+    if docked_ime {
+        if cfg!(feature = "game-activity") {
+            run.wait_for("positive IME bottom inset", |log| {
+                Ok(ime_bottom_after(log, SHOW_IME)?.filter(|bottom| *bottom > 0))
+            })
+            .await?;
+        }
+        run.command(CHECK_INSETS_IME_SHOWN).await?;
+    }
     if cfg!(feature = "game-activity") {
         // Replace the selection with a key delivered through GameTextInput.
         run.adb(&["shell", "input", "text", "z"]).await?;
@@ -129,6 +168,15 @@ async fn exercise(device: Device<'_>) -> Result<()> {
         dump.contains("mInputShown=false")
     })
     .await?;
+    if docked_ime {
+        if cfg!(feature = "game-activity") {
+            run.wait_for("zero IME bottom inset", |log| {
+                Ok(ime_bottom_after(log, HIDE_IME)?.filter(|bottom| *bottom == 0))
+            })
+            .await?;
+        }
+        run.command(CHECK_INSETS_IME_HIDDEN).await?;
+    }
     if cfg!(feature = "game-activity") {
         run.command(CHECK_EDIT).await?;
     }
