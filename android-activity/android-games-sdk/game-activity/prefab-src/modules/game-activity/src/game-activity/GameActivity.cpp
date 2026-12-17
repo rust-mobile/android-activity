@@ -35,6 +35,7 @@
 #include <system_utils.h>
 #include <unistd.h>
 
+#include <array>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -252,7 +253,6 @@ struct NativeCode : public GameActivity {
     NativeCode() {
         memset((GameActivity*)this, 0, sizeof(GameActivity));
         memset(&callbacks, 0, sizeof(callbacks));
-        memset(&insetsState, 0, sizeof(insetsState));
         nativeWindow = NULL;
         mainWorkRead = mainWorkWrite = -1;
         gameTextInput = NULL;
@@ -326,7 +326,9 @@ struct NativeCode : public GameActivity {
     OwnedGameTextInputState gameTextInputState;
     std::mutex gameTextInputStateMutex;
 
-    ARect insetsState[GAMECOMMON_INSETS_TYPE_COUNT];
+    using InsetsState = std::array<ARect, GAMECOMMON_INSETS_TYPE_COUNT>;
+    std::mutex insetsMutex;
+    InsetsState insetsState{};
     bool softwareKeyboardVisible;
 };
 
@@ -378,6 +380,7 @@ extern "C" void GameActivity_getWindowInsets(GameActivity* activity, GameCommonI
                                              ARect* insets) {
     if (type < 0 || type >= GAMECOMMON_INSETS_TYPE_COUNT) return;
     NativeCode* code = static_cast<NativeCode*>(activity);
+    const std::lock_guard<std::mutex> lock(code->insetsMutex);
     *insets = code->insetsState[type];
 }
 
@@ -1065,6 +1068,9 @@ static void onWindowInsetsChanged_native(JNIEnv* env, jobject activity, jlong ha
     if (handle == 0) return;
     NativeCode* code = (NativeCode*)handle;
     if (code->callbacks.onWindowInsetsChanged == nullptr) return;
+
+    // Collect the full update without holding the cache lock across JNI calls.
+    NativeCode::InsetsState snapshot{};
     for (int type = 0; type < GAMECOMMON_INSETS_TYPE_COUNT; ++type) {
         jobject jinsets;
         // Note that waterfall insets are handled differently on the Java side.
@@ -1077,21 +1083,20 @@ static void onWindowInsetsChanged_native(JNIEnv* env, jobject activity, jlong ha
             jinsets = env->CallObjectMethod(code->javaGameActivity,
                                             gGameActivityClassInfo.getWindowInsets, jtype);
         }
-        ARect& insets = code->insetsState[type];
-        if (jinsets == nullptr) {
-            insets.left = 0;
-            insets.right = 0;
-            insets.top = 0;
-            insets.bottom = 0;
-        } else {
+        if (jinsets != nullptr) {
+            ARect& insets = snapshot[type];
             insets.left = env->GetIntField(jinsets, gInsetsClassInfo.left);
             insets.right = env->GetIntField(jinsets, gInsetsClassInfo.right);
             insets.top = env->GetIntField(jinsets, gInsetsClassInfo.top);
             insets.bottom = env->GetIntField(jinsets, gInsetsClassInfo.bottom);
         }
     }
-    GameTextInput_processImeInsets(code->gameTextInput,
-                                   &code->insetsState[GAMECOMMON_INSETS_TYPE_IME]);
+    // Callbacks may query the new insets, so release the lock before notifying them.
+    {
+        const std::lock_guard<std::mutex> lock(code->insetsMutex);
+        code->insetsState = snapshot;
+    }
+    GameTextInput_processImeInsets(code->gameTextInput, &snapshot[GAMECOMMON_INSETS_TYPE_IME]);
     code->callbacks.onWindowInsetsChanged(code);
 }
 
