@@ -1,5 +1,6 @@
 //! Host and activity sides of the window and IME scenario.
 pub(crate) const ID: &str = "window";
+pub(crate) const FLAGS_IN_POLL: &str = "window-flags-in-poll";
 
 #[cfg(not(target_os = "android"))]
 mod host;
@@ -11,6 +12,27 @@ use android_activity::{
 };
 #[cfg(target_os = "android")]
 use anyhow::ensure;
+
+/// Regression for https://github.com/rust-mobile/android-activity/issues/260.
+/// Run the same flag changes as the window test, but synchronously inside
+/// the input callback. Deferring them until after poll_events returns
+/// would hide the attempt to take a write lock while holding a read lock.
+#[cfg(target_os = "android")]
+pub(crate) fn on_tap(
+    app: &android_activity::AndroidApp,
+    id: &str,
+    pad: &str,
+) -> anyhow::Result<()> {
+    let command = match pad {
+        "A" => KEEP_SCREEN_ON,
+        "B" => CLEAR_KEEP_SCREEN_ON,
+        _ => return Ok(()),
+    };
+    println!("{id} CALLBACK begin {}", command.name);
+    (command.run)(app)?;
+    println!("{id} CALLBACK returned {}", command.name);
+    Ok(())
+}
 
 // Printable shortcuts also edit the buffer while the IME is open. Use
 // function keys and acknowledge each operation by name in the launch log.

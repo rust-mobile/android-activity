@@ -21,7 +21,7 @@ pub(crate) struct Input<'a> {
 }
 
 impl Input<'_> {
-    fn motion(&mut self, event: &MotionEvent) -> Result<()> {
+    fn motion(&mut self, app: &AndroidApp, event: &MotionEvent) -> Result<()> {
         use MotionAction::*;
         let action = event.action();
         let count = event.pointer_count();
@@ -130,12 +130,15 @@ impl Input<'_> {
             event.edge_flags().0,
             event.flags().0
         );
+        if action == Up && self.scenario == cases::window::FLAGS_IN_POLL {
+            cases::window::on_tap(app, self.id, target)?;
+        }
         Ok(())
     }
 
     fn input(&mut self, app: &AndroidApp, event: &InputEvent) -> Result<InputStatus> {
         match event {
-            InputEvent::MotionEvent(event) => self.motion(event)?,
+            InputEvent::MotionEvent(event) => self.motion(app, event)?,
             InputEvent::KeyEvent(key) => {
                 let (code, action) = (key.key_code(), key.action());
                 if code == Keycode::Back {

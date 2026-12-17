@@ -11,6 +11,29 @@ async fn window_and_ime() -> Result<()> {
     runner::run(ID, exercise).await
 }
 
+#[tokio::test]
+#[ignore = "Android set_window_flags from a tap handler inside poll_events"]
+async fn set_window_flags_in_poll_events() -> Result<()> {
+    runner::run(FLAGS_IN_POLL, async |device| {
+        let run = device.launch().await?;
+        let [ax, ay, bx, by] = run.layout().await?;
+        for (x, y, command, enabled) in [
+            (ax, ay, KEEP_SCREEN_ON, true),
+            (bx, by, CLEAR_KEEP_SCREEN_ON, false),
+        ] {
+            // Keep collecting markers even if input dispatch itself stalls.
+            let returned = format!("CALLBACK returned {}", command.name);
+            tokio::try_join!(run.tap(x, y), run.marker(&returned))?;
+            wait_for_system(&run, "window", "KEEP_SCREEN_ON change", |dump| {
+                keep_screen_on(dump) == Some(enabled)
+            })
+            .await?;
+        }
+        Ok(())
+    })
+    .await
+}
+
 fn keep_screen_on(dump: &str) -> Option<bool> {
     let component = format!("{PACKAGE}/");
     let window = dump.split("Window #").find(|w| {

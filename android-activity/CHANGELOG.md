@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed a deadlock when calling `AndroidApp::set_window_flags()` from a `poll_events()` callback on either backend ([#260](https://github.com/rust-mobile/android-activity/issues/260)).
 - Corrected the off-by-one mapping between `KeyboardType` and Android's `KeyCharacterMap` constants. The five known variants now use values 1 through 5, so `KeyCharacterMap::get_keyboard_type()` reports the correct keyboard type.
 - Both backends now refresh existing `ConfigurationRef` values before delivering `MainEvent::ConfigChanged`, so apps see the current orientation and screen dimensions after rotation.
 - Fixed a build error in `ConfigurationRef::screen_round()` when the `api-level-30` feature is enabled.
