@@ -6,7 +6,7 @@ mod host;
 
 #[cfg(target_os = "android")]
 use android_activity::{
-    WindowManagerFlags as Flags,
+    AndroidApp, InsetType, WindowManagerFlags as Flags,
     input::{Axis, ImeOptions, InputType, TextInputAction, TextInputState, TextSpan},
 };
 #[cfg(target_os = "android")]
@@ -77,4 +77,49 @@ commands! {
         ensure!(state.text == "azcé🦀", "text changed while hiding the IME: {state:?}");
         Ok(())
     },
+    CHECK_INSETS_IME_HIDDEN(F10) => |app| check_insets(app, false),
+    CHECK_INSETS_IME_SHOWN(F11) => |app| check_insets(app, true),
+}
+
+// Query the cache outside the event callback, as an application whose
+// event loop consumes InsetsChanged would do.
+#[cfg(target_os = "android")]
+fn check_insets(app: &AndroidApp, ime_shown: bool) -> anyhow::Result<()> {
+    use InsetType::*;
+    for kind in [
+        CaptionBar,
+        DisplayCutout,
+        Ime,
+        MandatorySystemGestures,
+        NavigationBars,
+        StatusBars,
+        SystemBars,
+        SystemGestures,
+        TappableElement,
+        Waterfall,
+    ] {
+        let insets = app.window_insets(kind);
+        if cfg!(feature = "native-activity") {
+            ensure!(
+                insets.is_none(),
+                "unexpected NativeActivity {kind:?} insets: {insets:?}"
+            );
+            continue;
+        }
+        let rect = insets.ok_or_else(|| anyhow::anyhow!("missing {kind:?} insets"))?;
+        // Insets are independent distances from the edges, not coordinates.
+        ensure!(
+            [rect.left, rect.top, rect.right, rect.bottom]
+                .into_iter()
+                .all(|v| v >= 0),
+            "negative {kind:?} insets: {rect:?}"
+        );
+        if kind == Ime {
+            ensure!(
+                (rect.bottom > 0) == ime_shown,
+                "IME shown={ime_shown}, cached insets: {rect:?}"
+            );
+        }
+    }
+    Ok(())
 }

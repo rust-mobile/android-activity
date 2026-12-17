@@ -1,5 +1,5 @@
 use android_activity::{
-    AndroidApp, MainEvent, PollEvent,
+    AndroidApp, InsetType, MainEvent, PollEvent,
     input::Axis,
     ndk::{hardware_buffer_format::HardwareBufferFormat, native_window::NativeWindow},
 };
@@ -51,6 +51,12 @@ impl Activity {
                 window.set_buffers_geometry(0, 0, Some(FORMAT))?;
             }
             MainEvent::WindowResized { .. } | MainEvent::RedrawNeeded { .. } => {}
+            MainEvent::InsetsChanged { .. } if self.scenario == cases::window::ID => {
+                if let Some(ime) = app.window_insets(InsetType::Ime) {
+                    println!("{} IME_BOTTOM {}", self.id, ime.bottom);
+                }
+                return Ok(());
+            }
             MainEvent::GainedFocus => self.focused = true,
             MainEvent::LostFocus | MainEvent::TerminateWindow { .. } => {
                 self.targets = None;
