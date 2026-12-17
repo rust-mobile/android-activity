@@ -1093,7 +1093,7 @@ impl AndroidApp {
         remove_flags: WindowManagerFlags,
     ) {
         self.inner
-            .write()
+            .read()
             .unwrap()
             .set_window_flags(add_flags, remove_flags);
     }
